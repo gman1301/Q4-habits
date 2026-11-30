@@ -1826,7 +1826,10 @@ function stopShare(){cfg().share=false;D.shareRep=null;persist();clearTimeout(SY
 function shareWrap(M){const c=cfg(),r=D.shareRep,on=!!(c.share&&r&&r.on);
   return '<details class="card shwrap" data-shd="1"'+(S.shOpen?" open":"")+'><summary><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 12l8-5M8 12l8 5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="6" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></svg><b>Share</b><span class="note">'+(on?'Sharing weeks 1–'+esc(r.w)+(c.shareCfg.auto?' · updates automatically':''):'Not sharing')+'</span><span class="spacer"></span><svg class="gchev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></summary>'+
    (syncOn()?shareCard(M):'<div class="sharebox"><p class="note">Sharing needs online storage, so the report has somewhere to live.</p><button class="btn primary sm" type="button" data-nav="setup">Set up online storage</button></div>')+'</details>'}
-function autoShare(M){if(VIEW||!syncOn()||S.autoPub)return;const c=cfg(),r=D.shareRep;if(!c.share||!r||!r.on||!c.shareCfg.auto)return;
+function autoShare(M){if(VIEW||!syncOn()||S.autoPub)return;const c=cfg(),r=D.shareRep;if(!c.share||!r||!r.on)return;
+  // A report from before week-by-week sharing holds one week only: rebuild it so viewers can move between weeks.
+  if(!Array.isArray(r.weeks)&&r.w){S.autoPub=true;setTimeout(()=>publish(r.w,true),0);return}
+  if(!c.shareCfg.auto)return;
   if(M.lw&&M.lw>r.w){S.autoPub=true;setTimeout(()=>publish(M.lw,true),0)}}
 function shareCard(M){const c=cfg(),C=c.shareCfg,sec=C.sections||{},hide=C.hide||[],r=D.shareRep,on=!!(c.share&&r&&r.on),last=M.lw||0,pw=Math.min(S.shWeek||last,last),su=shareUrl();
   let h='<div class="sharebox"><h3>Share a weekly report</h3><p class="note" style="margin-top:4px">Anyone with the link sees a frozen report of your finished weeks up to the one you pick, and can step back through each week. They don’t need an account or the app, and they never see the rest of your tracker. It only changes when you publish again.</p>';
