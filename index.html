@@ -835,6 +835,7 @@ html[data-theme="bold"] .hwrap:has(.hrow.on),html[data-theme="bold"] .hwrap:has(
 html[data-theme="bold"] .hwrap:has(.hrow.on) .hname,html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .hname{color:#F4EFE6;text-decoration:line-through;text-decoration-thickness:2px}
 html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .hcount,html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .pcn,html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .pcn small,html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .iconbtn,html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .numin{color:#F4EFE6;border-color:#5E594F;background:transparent}
 html[data-theme="bold"] .seg{max-width:100%;flex-wrap:wrap}html[data-theme="bold"] #coach-card .seg button{font-size:calc(11px*var(--fs,1));padding-inline:8px}
+.rhead.one [data-rep]{visibility:hidden}.onlyone{text-align:center}
 </style>
 </head>
 <body>
@@ -2132,9 +2133,10 @@ function showReport(d){const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"
       '<span class="rdots" role="img" aria-label="'+E(x.name)+': '+x.days.map((v,i)=>DF[i]+' '+(v===1?'done':v===2?'not done':'not checked')).join(", ")+'">'+x.days.map((v,i)=>'<span class="hd '+(v===1?'on':v===2?'x':'')+'"><i></i><small>'+DL[i]+'</small></span>').join("")+'</span>'+
       '<span class="rc">'+E(x.done)+'/'+E(x.std)+'</span></div>'};
   function paint(){const W=weeks[wi],hs=W.habits||[],T=score(hs);
-    let h='<div class="rhead"><button class="iconbtn lg" type="button" data-rep="prev" aria-label="Previous week"'+(wi<=0?' disabled':'')+'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'+
+    let h='<div class="rhead'+(weeks.length<2?' one':'')+'"><button class="iconbtn lg" type="button" data-rep="prev" aria-label="Previous week"'+(wi<=0?' disabled':'')+'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'+
       '<div class="grow center"><div class="eyebrow2">'+E(d.label||"")+'</div><h1 class="mid">Week '+E(W.w)+'</h1><div class="sub">'+E(MD(W.from)+' – '+MD(W.to))+'</div></div>'+
       '<button class="iconbtn lg" type="button" data-rep="next" aria-label="Next week"'+(wi>=weeks.length-1?' disabled':'')+'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>';
+    if(weeks.length<2)h+='<p class="note onlyone">This report only includes week '+E(W.w)+'. Ask for it to be published again to see the other weeks.</p>';
     if(weeks.length>1)h+='<div class="wchips" role="group" aria-label="Choose a week">'+weeks.map((x,i)=>'<button type="button" class="chip" data-rep="wk" data-i="'+i+'" aria-pressed="'+(i===wi)+'">W'+E(x.w)+'</button>').join("")+'</div>';
     const d0=P(W.from),dts=[0,1,2,3,4,5,6].map(i=>{const x=new Date(d0);x.setDate(x.getDate()+i);return x});
     h+='<div class="tiles2"><div class="tile"><span>Targets hit</span><b>'+E(T.m)+'<small> / '+E(T.n)+'</small></b></div><div class="tile"><span>Days done</span><b>'+PC(T.p)+'</b><small>'+E(T.a)+' of '+E(T.b)+' days</small></div></div>';
