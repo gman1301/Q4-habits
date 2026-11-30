@@ -836,6 +836,10 @@ html[data-theme="bold"] .hwrap:has(.hrow.on) .hname,html[data-theme="bold"] .hwr
 html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .hcount,html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .pcn,html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .pcn small,html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .iconbtn,html[data-theme="bold"] .hwrap:has(.hrow[data-met="true"]) .numin{color:#F4EFE6;border-color:#5E594F;background:transparent}
 html[data-theme="bold"] .seg{max-width:100%;flex-wrap:wrap}html[data-theme="bold"] #coach-card .seg button{font-size:calc(11px*var(--fs,1));padding-inline:8px}
 .rhead.one [data-rep]{visibility:hidden}.onlyone{text-align:center}
+.ownbar{display:flex;align-items:center;gap:12px;max-width:1160px;margin:12px auto 0;padding:12px 14px;background:var(--today-soft);color:var(--ink);border:2px solid var(--today);border-radius:var(--r)}
+.ownbar .grow{display:grid;gap:2px;min-width:0}.ownbar span{font-size:calc(12.5px*var(--fs,1));color:var(--muted)}
+@media (max-width:700px){.ownbar{margin:10px 12px 0}}
+.shwrap>summary .btn{margin-left:4px}
 </style>
 </head>
 <body>
@@ -1822,10 +1826,10 @@ function buildShare(w){const M=model(),c=cfg(),C=c.shareCfg,hide=C.hide||[],sec=
   return out}
 function publish(w,auto){if(!syncOn())return toast("Turn on online storage first, so the report has somewhere to live.");if(!w)return;
   D.shareRep=buildShare(w);cfg().share=true;persist();clearTimeout(SY.timer);render();
-  syncNow("push").then(()=>{toast(SY.state==="ok"?(auto?"Shared report updated with week "+w+".":"Week "+w+" report published. Your link is live."):"Saved. The report goes live after the next sync.");safeRender()})}
+  return syncNow("push").then(()=>{toast(SY.state==="ok"?(auto?"Shared report updated with week "+w+".":"Week "+w+" report published. Your link is live."):"Saved. The report goes live after the next sync.");safeRender()})}
 function stopShare(){cfg().share=false;D.shareRep=null;persist();clearTimeout(SY.timer);render();syncNow("push").then(()=>{toast("Sharing stopped. The link no longer shows anything.");safeRender()})}
 function shareWrap(M){const c=cfg(),r=D.shareRep,on=!!(c.share&&r&&r.on);
-  return '<details class="card shwrap" data-shd="1"'+(S.shOpen?" open":"")+'><summary><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 12l8-5M8 12l8 5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="6" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></svg><b>Share</b><span class="note">'+(on?'Sharing weeks 1–'+esc(r.w)+(c.shareCfg.auto?' · updates automatically':''):'Not sharing')+'</span><span class="spacer"></span><svg class="gchev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></summary>'+
+  return '<details class="card shwrap" data-shd="1"'+(S.shOpen?" open":"")+'><summary><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 12l8-5M8 12l8 5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="6" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></svg><b>Share</b><span class="note">'+(on?'Sharing weeks 1–'+esc(r.w)+(c.shareCfg.auto?' · updates automatically':''):'Not sharing')+'</span><span class="spacer"></span>'+(on&&syncOn()&&M.lw?'<button class="btn sm primary" type="button" data-act="shupd">'+(M.lw>r.w?'Update to week '+M.lw:'Update')+'</button>':'')+'<svg class="gchev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></summary>'+
    (syncOn()?shareCard(M):'<div class="sharebox"><p class="note">Sharing needs online storage, so the report has somewhere to live.</p><button class="btn primary sm" type="button" data-nav="setup">Set up online storage</button></div>')+'</details>'}
 function autoShare(M){if(VIEW||!syncOn()||S.autoPub)return;const c=cfg(),r=D.shareRep;if(!c.share||!r||!r.on)return;
   // A report from before week-by-week sharing holds one week only: rebuild it so viewers can move between weeks.
@@ -1890,6 +1894,7 @@ let pendingImport=null;
 /* ---------- events ---------- */
 const isFuture=k=>!!k&&pd(k)>today();
 document.addEventListener("click",e=>{const b=e.target.closest("[data-nav],[data-act]");if(!b||b.disabled)return;
+  if(b.dataset.act==="shupd"){e.preventDefault();publish(model().lw);return}
   if(["tick","miss","pstep","step","tickall"].indexOf(b.dataset.act)>=0&&isFuture(b.dataset.k))return toast("That day hasn’t happened yet");
   if(VIEW&&b.dataset.act&&["day","today","week","thisweek","hidedone","hidetoday","pickday","ydone","tfilter","ptab","allpace","allstuck","showscore","showmet","dismisscele","pper"].indexOf(b.dataset.act)<0)return;
   if(b.dataset.nav)return go(b.dataset.nav);const a=b.dataset.act;
@@ -2112,7 +2117,9 @@ document.addEventListener("change",e=>{const el=e.target;if(VIEW)return;
 if(!VIEW){try{const tm=JSON.parse(localStorage.getItem("q4habits.timer")||"null");if(tm&&tm.end&&tm.id&&hab(tm.id)){S.timer=tm;S.tInt=setInterval(tickTimer,1000)}}catch(e){}}
 render();
 if(S.timer)tickTimer();
-syncNow("pull");
+(function(){let back=null;try{back=sessionStorage.getItem("q4habits.pubthen");sessionStorage.removeItem("q4habits.pubthen")}catch(e){}
+  const first=syncNow("pull");
+  if(back&&!VIEW)Promise.resolve(first).then(()=>{if(!syncOn())return toast("Turn on online storage to update your report.");const M=model();return Promise.resolve(publish(M.lw||(D.shareRep&&D.shareRep.w)))}).then(()=>{const u=shareUrl();if(u&&SY.state==="ok")location.href=u})})();
 syncNativeRem();
 if(!VIEW&&!APP&&/^https?:$/.test(location.protocol)&&"serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 })()}
@@ -2168,7 +2175,15 @@ function showReport(d){const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"
       .then(r=>r.json()).then(j=>{if(j&&j.ok){nudged=true;msg="Nudge sent. They’ll see it the next time they open their tracker."}else msg="This report isn’t shared any more, so the nudge didn’t go through.";paint()})
       .catch(()=>{msg="Couldn’t send the nudge. Check your connection and try again.";paint()})}});
   document.addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input,textarea,select"))return;if(e.key==="ArrowLeft")go(wi-1);if(e.key==="ArrowRight")go(wi+1)});
-  paint()}
+  paint();
+  // Owner check: this device's own sync code returns the same share id.
+  try{const k=JSON.parse(localStorage.getItem("q4habits.claude")||"{}");if(k.sync&&k.sync.secret)
+    fetch(SUPA_URL+"/rest/v1/rpc/q4_get",{method:"POST",headers:{"content-type":"application/json",apikey:SUPA_KEY,authorization:"Bearer "+SUPA_KEY},body:JSON.stringify({p_secret:k.sync.secret})})
+    .then(r=>r.json()).then(j=>{if(!j||!j.ok||j.share!==SHARE)return;const bar=document.createElement("div");bar.className="ownbar";bar.setAttribute("role","region");bar.setAttribute("aria-label","Your report");
+      bar.innerHTML='<div class="grow"><b>This is your report</b><span>Published '+E(new Date(d.at).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))+' · weeks 1–'+E(d.w)+'. Only you see this bar.</span></div><button class="btn sm primary" type="button" data-own="upd">Update now</button>';
+      const m=document.getElementById("main");m.parentNode.insertBefore(bar,m);
+      bar.querySelector('[data-own="upd"]').addEventListener("click",()=>{try{sessionStorage.setItem("q4habits.pubthen",SHARE)}catch(e){}location.href=location.pathname+"#week"})}).catch(()=>{})}catch(e){}
+}
 if(SHARE){const m=document.getElementById("main");m.innerHTML='<div class="empty">Loading the shared report…</div>';
   fetch(SUPA_URL+"/rest/v1/rpc/q4_shared",{method:"POST",headers:{"content-type":"application/json",apikey:SUPA_KEY,authorization:"Bearer "+SUPA_KEY},body:JSON.stringify({p_share:SHARE})})
   .then(r=>r.json()).then(j=>{const d=j&&j.ok&&j.data;
