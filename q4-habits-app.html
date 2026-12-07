@@ -332,6 +332,8 @@ body::before{background:var(--bg)}
 .gear[aria-current="page"]{background:var(--soft);color:var(--accent);border-color:var(--soft)}
 @media (min-width:900px){.save{margin-left:12px}}
 .view .gear{display:none}
+.view .gear.rlook{display:grid;font-family:var(--display);font-weight:800;font-size:calc(15px*var(--fs,1));cursor:pointer}.view .gear.rlook[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
+.rlookp .row{flex-wrap:wrap;gap:8px}
 .tabs{grid-template-columns:repeat(4,1fr);padding-top:6px}
 .tabs button{font-size:calc(11.5px*var(--fs,1));gap:4px;padding:2px 0 10px}
 .tabs button .ti{display:grid;place-items:center;width:56px;height:30px;border-radius:15px}
@@ -2293,13 +2295,21 @@ if(S.timer)tickTimer();
 syncNativeRem();
 if(!VIEW&&!APP&&/^https?:$/.test(location.protocol)&&"serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 })()}
-function showReport(d){const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Shared report display: text size and colours, chosen by whoever views the report, saved on their device. Same options as the app's Settings. */
+const RFONTS=[["s","Small",0.9],["m","Default",1],["l","Large",1.15]],RLOOKS=[["industrial","Industrial"],["bold","Bold"],["classic","Classic"]];
+function rUI(){try{const u=JSON.parse(localStorage.getItem("q4habits.ui")||"{}");return u&&typeof u==="object"?u:{}}catch(e){return {}}}
+function rSet(k,v){const u=rUI();u[k]=v;try{localStorage.setItem("q4habits.ui",JSON.stringify(u))}catch(e){}}
+function rApply(){const u=rUI(),f=RFONTS.find(x=>x[0]===(u.viewFont||u.fontSize))||RFONTS[1],t=u.viewLook||"industrial",de=document.documentElement;
+  de.style.setProperty("--fs",String(f[2]));de.dataset.font=f[0];if(t==="industrial"||t==="bold")de.dataset.theme=t;else delete de.dataset.theme;
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",{industrial:"#17191B",bold:"#111111"}[t]||"#0F1B33");return {f:f[0],t}}
+function showReport(d){rApply();const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const P=x=>{const[a,b,c]=String(x).split("-").map(Number);return new Date(a,b-1,c)},MD=x=>P(x).toLocaleDateString("en-CA",{month:"short",day:"numeric"}),PC=v=>v==null?"–":Math.round(v*100)+"%";
   const DL=["M","T","W","T","F","S","S"],DF=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],CK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   document.body.classList.add("view","report");document.title=(d.label||"Habits")+" · weekly report";
   ["tabs","topnav","gear"].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true});
   const br=document.querySelector(".brand");if(br&&br.firstChild)br.firstChild.nodeValue="Habits";const sub=document.getElementById("sub");if(sub)sub.textContent=(d.label||"")+" · weekly report";
   const sv=document.getElementById("save");if(sv)sv.innerHTML='<span class="dot" style="color:#7FD3A2"></span>View only';
+  let showLook=false;const tin=document.querySelector(".top-in");if(tin&&!document.getElementById("rlook")){const lb=document.createElement("button");lb.type="button";lb.id="rlook";lb.className="gear rlook";lb.dataset.rep="look";lb.setAttribute("aria-label","Text size and colours");lb.setAttribute("aria-expanded","false");lb.innerHTML='<span aria-hidden="true">Aa</span>';tin.appendChild(lb)}
   const weeks=(d.weeks&&d.weeks.length)?d.weeks:[{w:d.w,from:d.from,to:d.to,habits:d.habits||[],pomo:d.pomo}];
   const order=d.areas&&d.areas.length?d.areas:weeks[weeks.length-1].habits.map(x=>x.area).filter((a,i,arr)=>arr.indexOf(a)===i);
   let wi=weeks.length-1,showGrid=false,nudged=false,msg="";
@@ -2310,7 +2320,11 @@ function showReport(d){const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"
       '<span class="rdots" role="img" aria-label="'+E(x.name)+': '+x.days.map((v,i)=>DF[i]+' '+(v===1?'done':v===2?'not done':'not checked')).join(", ")+'">'+x.days.map((v,i)=>'<span class="hd '+(v===1?'on':v===2?'x':'')+'"><i></i><small>'+DL[i]+'</small></span>').join("")+'</span>'+
       '<span class="rc">'+E(x.done)+'/'+E(x.std)+'</span></div>'};
   function paint(){const W=weeks[wi],hs=W.habits||[],T=score(hs);
-    let h='<div class="rhead'+(weeks.length<2?' one':'')+'"><button class="iconbtn lg" type="button" data-rep="prev" aria-label="Previous week"'+(wi<=0?' disabled':'')+'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'+
+    const lbt=document.getElementById("rlook");if(lbt)lbt.setAttribute("aria-expanded",String(showLook));
+    const cur=rApply(),fCur=cur.f,lCur=cur.t;
+    let h=(showLook?'<section class="card set rlookp" aria-label="Display"><div class="row"><h2>Text size</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Text size">'+RFONTS.map(([v,l])=>'<button type="button" data-rep="fs" data-v="'+v+'" aria-pressed="'+(fCur===v)+'"><span class="fs-'+v+'">'+l+'</span></button>').join("")+'</div></div>'+
+      '<div class="row" style="margin-top:12px"><h2>Colours</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Colours">'+RLOOKS.map(([v,l])=>'<button type="button" data-rep="lk" data-v="'+v+'" aria-pressed="'+(lCur===v)+'">'+l+'</button>').join("")+'</div></div>'+
+      '<p class="note">Industrial: dark, safety yellow. Bold: cream, black outlines, orange and blue. Classic: light navy, follows your phone’s light or dark mode. Saved on this device and only changes how you see this report.</p><div class="row" style="margin-top:8px"><span class="spacer"></span><button class="btn sm" type="button" data-rep="look">Done</button></div></section>':'')+'<div class="rhead'+(weeks.length<2?' one':'')+'"><button class="iconbtn lg" type="button" data-rep="prev" aria-label="Previous week"'+(wi<=0?' disabled':'')+'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>'+
       '<div class="grow center"><div class="eyebrow2">'+E(d.label||"")+'</div><h1 class="mid">Week '+E(W.w)+'</h1><div class="sub">'+E(MD(W.from)+' – '+MD(W.to))+'</div></div>'+
       '<button class="iconbtn lg" type="button" data-rep="next" aria-label="Next week"'+(wi>=weeks.length-1?' disabled':'')+'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>';
     if(weeks.length<2)h+='<p class="note onlyone">This report only includes week '+E(W.w)+'. Ask for it to be published again to see the other weeks.</p>';
@@ -2340,6 +2354,8 @@ function showReport(d){const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"
     document.getElementById("main").innerHTML=h}
   const go=i=>{wi=Math.max(0,Math.min(weeks.length-1,i));paint();window.scrollTo(0,0)};
   document.addEventListener("click",e=>{const b=e.target.closest("[data-rep]");if(!b||b.disabled)return;const r=b.dataset.rep;
+    if(r==="look"){showLook=!showLook;paint();if(showLook)window.scrollTo(0,0);return}
+    if(r==="fs"||r==="lk"){rSet(r==="fs"?"viewFont":"viewLook",b.dataset.v);paint();const f=document.querySelector('[data-rep="'+r+'"][data-v="'+b.dataset.v+'"]');if(f)f.focus({preventScroll:true});return}
     if(r==="prev")return go(wi-1);if(r==="next")return go(wi+1);if(r==="wk")return go(Number(b.dataset.i));
     if(r==="nudge"){b.disabled=true;fetch(SUPA_URL+"/rest/v1/rpc/q4_nudge",{method:"POST",headers:{"content-type":"application/json",apikey:SUPA_KEY,authorization:"Bearer "+SUPA_KEY},body:JSON.stringify({p_share:SHARE})})
       .then(r=>r.json()).then(j=>{if(j&&j.ok){nudged=true;msg="Nudge sent. They’ll see it the next time they open their tracker."}else msg="This report isn’t shared any more, so the nudge didn’t go through.";paint()})
