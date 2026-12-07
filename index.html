@@ -437,6 +437,7 @@ h1.mid{font-size:calc(28px*var(--fs,1));font-weight:800;letter-spacing:-.02em;li
 .area-h .rt,.hsec-h .rt{background:var(--panel);color:var(--accent);border-color:var(--line);margin:0}
 /* week */
 .whead{display:flex;align-items:flex-start;gap:8px}
+.pwnav{margin:-4px 0 -2px}.pwnav h2.mid{margin:0;font-size:calc(22px*var(--fs,1));font-weight:800;letter-spacing:-.02em;line-height:1.1}
 .whead .sub{font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--muted);margin-top:2px}
 .tiles2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tiles4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -1598,10 +1599,32 @@ function heatColor(v){if(v==null)return "var(--line)";if(v>=1)return "var(--h4)"
 function kpi(k,v,d,sm){return '<div class="kpi"><div class="k">'+esc(k)+'</div><div class="v'+(sm?" sm":"")+'">'+v+'</div><div class="d">'+esc(d||"")+'</div></div>'}
 function scoreboard(M){return '<p class="note" style="padding:0 16px 8px">Days done: every tick counts toward the weekly target (extra days don’t add more). Targets hit: weeks where the habit reached its target. Bonus days are ticks beyond the target.</p><div class="scroll"><table class="score"><thead><tr><th>Habit</th><th>Std</th><th>Days done</th><th>% days</th><th>Targets hit</th><th>Weeks</th><th>% hit</th><th>Streak</th><th>Best</th><th>Bonus days</th><th style="text-align:center">Status</th></tr></thead><tbody>'+
    M.hs.map(x=>'<tr><td><b style="font-weight:600">'+esc(x.name)+'</b><span class="ar">'+esc(x.area)+(isNum(x)?" · "+esc(unitTxt(x))+"/day":"")+'</span></td><td>'+x.std+'</td><td>'+x.C+'/'+x.CT+'</td><td style="font-weight:700">'+pct(x.cp)+'</td><td>'+x.D+'</td><td>'+x.T+'</td><td class="t-'+x.s+'" style="font-weight:700">'+pct(x.p)+'</td><td>'+(x.streak==null?"–":x.streak)+'</td><td>'+(x.best==null?"–":x.best)+'</td><td>'+(x.bonus?"+"+x.bonus:"–")+'</td><td class="st"><span class="pill s-'+x.s+'">'+(x.std?SL[x.s]:"No target")+'</span></td></tr>').join("")+'</tbody></table></div>'}
+function pweekNav(M,w){const arr=d=>'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="'+(d<0?'M15 6l-6 6 6 6':'M9 6l6 6-6 6')+'" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  return '<div class="whead pwnav"><button class="iconbtn lg" type="button" data-act="pweek" data-d="-1" aria-label="Previous week"'+(w<=1?" disabled":"")+'>'+arr(-1)+'</button>'+
+   '<div class="grow center"><h2 class="mid">Week '+w+'</h2><div class="sub">'+md(ws(w))+' – '+md(we(w))+' · '+(w===M.cw?'this week':'finished')+'</div>'+(w!==M.cw?'<button class="linkbtn" type="button" data-act="pweek" data-d="now">Back to this week</button>':'')+'</div>'+
+   '<button class="iconbtn lg" type="button" data-act="pweek" data-d="1" aria-label="Next week"'+(w>=M.cw?" disabled":"")+'>'+arr(1)+'</button></div>'}
+function pastWeek(M,w){const list=M.hs.filter(x=>x.sw[w-1]>0),met=list.filter(x=>x.done[w-1]>=x.sw[w-1]).length,n=list.length;
+  const ck=wkChecks(M.hs,w),pv=w>1?M.wkMet(M.hs,w-1):null,chg=pv&&pv.b&&n?met/n-pv.a/pv.b:null;
+  const per=[];for(let i=0;i<7;i++){const dt=add(ws(w),i);per.push(M.hs.filter(x=>has(key(dt),x.id)).length)}
+  const mx=Math.max(1,M.hs.length);
+  let h='<section class="dark" aria-label="Week '+w+'"><div class="eyebrow inv">Week '+w+' · finished</div><div class="darkbig"><b>'+met+'</b><span>of '+n+' targets hit</span></div>'+
+   '<div class="bars" role="img" aria-label="Habits ticked per day in week '+w+': '+per.map((c,i)=>DAYN[i]+" "+c).join(", ")+'">'+per.map((c,i)=>'<span class="bcol"><i style="height:'+Math.max(6,Math.round(c/mx*64))+'px"></i><small>'+DN[i]+'</small></span>').join("")+'</div>'+
+   '<div class="trio"><div><b>'+pct(ck.p)+'</b><span>days done</span></div><div><b class="gold">'+pct(n?met/n:null)+'</b><span>targets hit</span></div><div><b>'+(chg==null?"–":(c=>(c>=0?"+":"−")+Math.abs(c)+" pts")(Math.round(chg*100)))+'</b><span>vs week '+(w-1||"–")+'</span></div></div></section>';
+  const rows=list.map(x=>{const dn=x.done[w-1],sd=x.sw[w-1];return {x,dn,sd,ok:dn>=sd}}).sort((p,q)=>(p.ok-q.ok)||((p.dn/p.sd)-(q.dn/q.sd))||p.x.i-q.x.i);
+  const miss=rows.filter(r=>!r.ok).length;
+  h+='<section class="hsec"><div class="hsec-h"><h2>Habits that week</h2><span>'+(miss?miss+' missed':'every target hit')+'</span></div>'+
+   (rows.length?'<div class="hlist">'+rows.map(r=>'<div class="prog"><span class="pg-n">'+esc(r.x.name)+'</span><span class="pg-c">'+r.dn+'/'+r.sd+'</span><span class="pg-b"><i style="width:'+Math.max(3,Math.min(100,Math.round(r.dn/r.sd*100)))+'%" class="'+(r.ok?"r3":"r0")+'"></i></span><span class="pg-t '+(r.ok?"r3":"r0")+'">'+(r.ok?(r.dn>r.sd?"Met +"+(r.dn-r.sd):"Met"):"Short by "+(r.sd-r.dn))+'</span></div>').join("")+'</div>':'<div class="empty">No habits had a target that week.</div>')+'</section>';
+  const byH={};let tot=0;for(let i=0;i<7;i++){const k=key(add(ws(w),i));cfg().habits.forEach(x=>{const c=pomoN(k,x);if(c){byH[x.name]=(byH[x.name]||0)+c;tot+=c}})}
+  if(tot){const mins=Number(cfg().work)||25,m=tot*mins;h+='<section class="card flat"><div class="hsec-h" style="padding:0"><h2>Pomodoros</h2><span>'+tot+' · '+(m>=60?(Math.round(m/6)/10)+' h':m+' min')+' of focus</span></div><p class="note" style="margin-top:6px">'+Object.keys(byH).sort((a,b)=>byH[b]-byH[a]).map(k=>esc(k)+' '+byH[k]).join(' · ')+'</p></section>'}
+  h+='<section class="hsec"><div class="hsec-h"><h2>Life areas</h2><span>days done · targets hit</span></div><div class="hlist pad">'+M.areas.map(ar=>{const v=wkChecks(ar.list,w).p,m=M.wkMet(ar.list,w);return '<div class="arow2"><span>'+esc(ar.name)+'<small class="am">'+m.a+'/'+m.b+' targets hit</small></span><span class="track"><i style="width:'+Math.min(100,Math.round((v||0)*100))+'%"></i></span><b>'+pct(v)+'</b></div>'}).join("")+'</div></section>';
+  return h}
 function vDash(M){const tab=S.ptab||"week";
-  let h='<div class="scr-head"><h1 class="big grow">Progress</h1><div class="seg" role="group" aria-label="Time range"><button type="button" data-act="ptab" data-m="week" aria-pressed="'+(tab==="week")+'">This week</button><button type="button" data-act="ptab" data-m="q4" aria-pressed="'+(tab==="q4")+'">'+esc(qShort())+'</button></div></div>';
+  let h='<div class="scr-head"><h1 class="big grow">Progress</h1><div class="seg" role="group" aria-label="Time range"><button type="button" data-act="ptab" data-m="week" aria-pressed="'+(tab==="week")+'">Weekly</button><button type="button" data-act="ptab" data-m="q4" aria-pressed="'+(tab==="q4")+'">'+esc(qShort())+'</button></div></div>';
   if(tab==="week"){
     if(!M.cw||M.t<start())return h+'<div class="empty"><b>'+esc(cfg().label)+' starts '+esc(fmt(start(),{weekday:"long",month:"long",day:"numeric"}))+'.</b> Your first week will show here.</div>';
+    if(!S.pweek||S.pweek>M.cw)S.pweek=M.cw;
+    h+=pweekNav(M,S.pweek);
+    if(S.pweek<M.cw)return h+pastWeek(M,S.pweek);
     const w=M.cw,di=Math.round((M.t-ws(w))/DAY),el=di+1,C=weekCounts(M);let a=0,b=0,best=0,rate=0;const rows=[];
     M.hs.forEach(x=>{if(!x.std)return;const dn=x.done[w-1],st=hstat(x,M.t);a+=Math.min(dn,x.std);b+=x.std;rate+=Math.min(x.std,dn/el*7);let open=0;for(let i=di;i<7;i++)if(!has(key(add(ws(w),i)),x.id))open++;best+=Math.min(x.std,dn+open);
       const rank=dn>=x.std?3:(st.s==="out"||(st.s==="due"&&x.std<7&&!st.on))?0:(st.s==="due"&&x.std<7)||st.s==="planned"?1:2;rows.push({x,dn,st,rank})});
@@ -2093,6 +2116,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-nav],[data
   if(a==="showmet"){S.showMet=!S.showMet;return render()}
   if(a==="wmode"){S.weekMode=b.dataset.m;if(S.weekMode==="plan")S.planOpen=S.week;return render()}
   if(a==="ptab"){S.ptab=b.dataset.m;return render()}
+  if(a==="pweek"){const cw=model().cw||1;S.pweek=b.dataset.d==="now"?cw:Math.min(cw,Math.max(1,(S.pweek||cw)+Number(b.dataset.d)));return render()}
   if(a==="allpace"){S.allPace=!S.allPace;return render()}
   if(a==="allstuck"){S.allStuck=true;return render()}
   if(a==="showscore"){S.showScore=!S.showScore;return render()}
