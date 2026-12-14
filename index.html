@@ -452,7 +452,7 @@ h1.mid{font-size:calc(28px*var(--fs,1));font-weight:800;letter-spacing:-.02em;li
 .tile b small{font-family:var(--body);font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--muted)}
 .tile>small{font-size:calc(12px*var(--fs,1));color:var(--muted)}
 .wgrid{background:var(--panel);border-radius:var(--r);padding:6px 10px 10px;box-shadow:var(--shadow);margin-inline:-4px}
-.wg-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(7,28px) 40px;column-gap:3px;align-items:center;min-height:42px}
+.wg-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(7,28px) 44px;column-gap:3px;align-items:center;min-height:42px}
 @media (min-width:640px){.wg-row{grid-template-columns:minmax(0,1fr) repeat(7,40px) 56px;column-gap:6px}}
 .wg-h{min-height:0;padding:8px 0}
 .wg-h .wg-n,.wg-h .wg-c{font-size:calc(12px*var(--fs,1));font-weight:600;color:var(--muted)}
@@ -461,6 +461,11 @@ h1.mid{font-size:calc(28px*var(--fs,1));font-weight:800;letter-spacing:-.02em;li
 .wg-d.td{background:#0F1B33;color:#fff}
 .wg-n{font-size:calc(13px*var(--fs,1));font-weight:600;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .wg-c{text-align:right;font-size:calc(12.5px*var(--fs,1));font-weight:700;color:var(--muted)}.wg-c.met{color:var(--accent)}
+/* Weekly % of target: green at 100%, yellow over 50%, red at 50% or below */
+.pp{display:inline-block;min-width:34px;text-align:center;padding:1px 5px;border-radius:9px;font-size:calc(11px*var(--fs,1));font-weight:800;line-height:1.5;letter-spacing:0;text-transform:none}
+.pp-g{background:#2F7D4F;color:#fff}.pp-y{background:#F5C400;color:#111}.pp-r{background:#C8382B;color:#fff}
+.wg-c .pp{display:block;margin:2px 0 0 auto;width:max-content}
+html[data-theme="industrial"] .pp,html[data-theme="bold"] .pp{border-radius:0}
 .wg-area{display:flex;justify-content:space-between;align-items:center;min-height:30px;border-top:1px solid var(--line);margin-top:2px;font-size:calc(11px*var(--fs,1));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .wg-cell{display:grid;place-items:center;height:42px}.wg-cell.td{background:var(--today-soft)}
 .wgrid .cell{width:26px;height:26px;border-radius:13px;margin:0;border:0;padding:0;background:transparent;color:var(--accent-ink)}
@@ -1611,16 +1616,16 @@ function vWeek(M){const w=S.week,t=key(M.t),days=[];for(let i=0;i<7;i++)days.pus
   // Share of the area's habits (tracked this week) checked off on each day; days after today stay blank.
   const dayPct=(list,label,all)=>{const L=list.filter(x=>x.sw[w-1]>0);if(!L.length)return "";
     return '<div class="wg-row wg-pct'+(all?' all':'')+'"><span class="wg-n">'+esc(label)+'</span>'+days.map((dt,i)=>{const k=key(dt);if(dt>M.t)return '<span class="wg-p fut">·</span>';const n=L.filter(x=>has(k,x.id)).length,p=n/L.length;
-      return '<span class="wg-p'+(p>=1?' full':p===0?' zero':'')+(k===t?' td':'')+'" title="'+esc(fmt(dt,{weekday:"long"}))+': '+n+' of '+L.length+'" aria-label="'+esc(label)+', '+esc(fmt(dt,{weekday:"long"}))+': '+Math.round(p*100)+' percent, '+n+' of '+L.length+' habits">'+Math.round(p*100)+'%</span>'}).join("")+'<span class="wg-c">'+pct(wkChecks(L,w).p)+'</span></div>'};
+      return '<span class="wg-p'+(p>=1?' full':p===0?' zero':'')+(k===t?' td':'')+'" title="'+esc(fmt(dt,{weekday:"long"}))+': '+n+' of '+L.length+'" aria-label="'+esc(label)+', '+esc(fmt(dt,{weekday:"long"}))+': '+Math.round(p*100)+' percent, '+n+' of '+L.length+' habits">'+Math.round(p*100)+'%</span>'}).join("")+'<span class="wg-c">'+(pp(wkChecks(L,w).p)||'–')+'</span></div>'};
   h+='<section class="wgrid" aria-label="Week '+w+' grid"><div class="wg-row wg-h"><span class="wg-n">Habit</span>'+days.map((dt,i)=>'<span class="wg-d'+(key(dt)===t?" td":"")+'"><small>'+DN[i]+'</small>'+dt.getDate()+'</span>').join("")+'<span class="wg-c">Done</span></div>';
   M.areas.forEach(ar=>{const shown=hide?ar.list.filter(x=>!isDone(x)):ar.list;if(!shown.length)return;const hid=ar.list.length-shown.length;
-    h+='<div class="wg-area"><span>'+esc(ar.name)+(hid?' · '+hid+' met, hidden':'')+'</span><span>'+(c=>c.b?c.a+'/'+c.b+' days · '+pct(c.p):'–')(wkChecks(ar.list,w))+(m=>m.b?' · '+m.a+'/'+m.b+' hit':'')(M.wkMet(ar.list,w))+'</span></div>';
+    h+='<div class="wg-area"><span>'+esc(ar.name)+(hid?' · '+hid+' met, hidden':'')+'</span><span>'+(c=>c.b?c.a+'/'+c.b+' days · '+pp(c.p):'–')(wkChecks(ar.list,w))+(m=>m.b?' · '+m.a+'/'+m.b+' hit':'')(M.wkMet(ar.list,w))+'</span></div>';
     shown.forEach(x=>{h+='<div class="wg-row">'+(VIEW?'<span class="wg-n" title="'+esc(x.name)+'">'+esc(x.name)+'</span>':'<button type="button" class="wg-nb" data-act="hedit" data-h="'+esc(x.id)+'" aria-label="Edit '+esc(x.name)+'"><span class="wg-n">'+esc(x.name)+'</span></button>')+days.map((dt,i)=>{const k=key(dt),on=has(k,x.id),pl=isPlanned(x,w,i),dis=!inRange(dt)||dt>M.t;
         const xm=!on&&isMiss(k,x.id),st=on?"d-done":xm?"d-x":k===t?(pl?"d-todayplan":"d-today"):dt<M.t?"d-miss":pl?"d-plan":"d-future";
         const lab=esc(x.name)+', '+esc(fmt(dt,{weekday:"long",month:"short",day:"numeric"}))+': '+word[st];
         if(isNum(x))return '<span class="wg-cell'+(k===t?" td":"")+'"><input class="cell numcell '+st+(on?" met":"")+(pl&&!on?" plan":"")+'" type="number" inputmode="decimal" min="0" step="any" data-nv="1" data-k="'+k+'" data-h="'+esc(x.id)+'" value="'+nf(val(k,x.id))+'" aria-label="'+lab+'"'+(dis?" disabled":"")+'></span>';
         return '<span class="wg-cell'+(k===t?" td":"")+'"><button type="button" class="cell '+st+(pl&&!on?" plan":"")+'" data-act="tick" data-cyc="1" data-k="'+k+'" data-h="'+esc(x.id)+'" aria-pressed="'+on+'" aria-label="'+lab+'"'+(dis?" disabled":"")+'>'+(xm?'<span class="xm">✕</span>':CHECK)+'</button></span>'}).join("")+
-        '<span class="wg-c '+(isDone(x)?"met":"")+'">'+(x.sw[w-1]>0?x.done[w-1]+'/'+x.sw[w-1]:x.sw[w-1]==null?'–':x.done[w-1])+'</span></div>'});
+        '<span class="wg-c '+(isDone(x)?"met":"")+'">'+(x.sw[w-1]>0?x.done[w-1]+'/'+x.sw[w-1]+pp(x.done[w-1]/x.sw[w-1]):x.sw[w-1]==null?'–':x.done[w-1])+'</span></div>'});
     h+=dayPct(ar.list,"Done each day")});
   h+=dayPct(M.hs,"All areas",true);
   h+='</section><p class="hint">Tap a box once for done, twice for not done, three times to clear.</p><div class="legend2"><span><i class="dot d-done"></i>Done</span><span><i class="dot d-miss"></i>Missed</span><span><i class="dot d-x"></i>Not done</span><span><i class="dot d-plan"></i>Planned</span><span><i class="sq"></i>Today</span></div>';
@@ -1811,6 +1816,7 @@ function defaultRWeek(M){if(!M.cw)return M.N;const sun=key(M.t)===key(we(M.cw));
 function rweek(M,mode){if(mode==="midweek")return M.cw||M.N;const top=M.cw||M.N,w=S.coachWeek||defaultRWeek(M);return Math.min(Math.max(1,w),top)}
 function targetWeek(M,R){if(!M.cw)return null;return R>=M.cw?commitWeek(M):M.cw}
 /* Check-based week score: every check counts toward the habit's standard for that week (capped at the standard). */
+function pp(p){if(p==null)return '';const r=Math.round(Math.min(1,p)*100);return '<b class="pp '+(r>=100?'pp-g':r>50?'pp-y':'pp-r')+'">'+r+'%</b>'}
 function wkChecks(list,w){let a=0,b=0;list.forEach(h=>{const s=h.sw?h.sw[w-1]:h.std;if(s>0){a+=Math.min(h.done[w-1],s);b+=s}});return {a,b,p:b?a/b:null}}
 function wkScore(list,w){let a=0,b=0;list.forEach(h=>{const s=h.sw?h.sw[w-1]:h.std;if(s>0){b++;if(h.done[w-1]>=s)a++}});return b?a/b:null}
 const wkDates=w=>md(ws(w))+" - "+md(we(w));
