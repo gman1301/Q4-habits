@@ -469,6 +469,20 @@ html[data-theme="industrial"][data-mode="light"],html[data-theme="bold"]:not([da
 .pp{font-weight:800;letter-spacing:0;text-transform:none}
 .pp.pp-g{color:var(--pg)}.pp.pp-y{color:var(--py)}.pp.pp-r{color:var(--pr)}
 .wg-c .pp{display:block;margin-top:1px}
+/* Background fixes for the newly selectable modes */
+html[data-theme="bold"][data-mode="dark"] :is(.btn,.btn.danger,.chip,.seg,.dayb,.inp,select,textarea,.nudge.warnb){background:var(--panel);color:var(--ink);border-color:var(--line)}
+html[data-theme="bold"][data-mode="dark"] .btn.danger{color:var(--bad);border-color:var(--bad)}
+html[data-theme="bold"][data-mode="dark"] .dayb.sel,html[data-theme="bold"][data-mode="dark"] .dayb.sel.istoday{background:#F4EFE6!important;color:#111!important;border-color:#F4EFE6!important}
+html[data-theme="bold"][data-mode="dark"] .hwrap{background:var(--panel);border-color:var(--line)!important}html[data-theme="bold"][data-mode="dark"] .hlist>.hwrap:first-child{border-top-color:var(--line)!important}
+html[data-theme="bold"][data-mode="dark"] .hwrap:has(.hrow.on),html[data-theme="bold"][data-mode="dark"] .hwrap:has(.hrow.num[data-met="true"]){background:#000;border-color:var(--accent)!important}
+html[data-theme="bold"][data-mode="dark"] .hrow .chk{background:var(--panel);border-color:var(--line)}html[data-theme="bold"][data-mode="dark"] .hrow .chk[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+html[data-theme="bold"][data-mode="dark"] .hwrap .iconbtn{border-color:var(--line);color:var(--ink)}
+html[data-theme="bold"][data-mode="dark"] :is(.dot.d-done,.dots .d-done,.legend2 .d-done,.bars i){background:#F4EFE6}html[data-theme="bold"][data-mode="dark"] .hd.on i{background:#F4EFE6;border-color:#F4EFE6}
+html[data-theme="bold"][data-mode="dark"] .bars i.tdy{background:var(--accent)}html[data-theme="bold"][data-mode="dark"] .bars i.fut{background:transparent;border-color:#4A463F}
+html[data-theme="bold"][data-mode="dark"] .wgrid .cell.d-done,html[data-theme="bold"][data-mode="dark"] .rgrid2 .cell.d-done{background:var(--accent);color:#111}
+html[data-theme="bold"][data-mode="dark"] .wg-pct{background:var(--soft)}html[data-theme="bold"][data-mode="dark"] .wg-pct.all{background:#000}
+html[data-theme="bold"][data-mode="dark"] .t-quiet{background:var(--soft)!important;color:var(--ink)!important}
+html[data-theme="industrial"][data-mode="light"] .wg-c.met{color:var(--ink)}
 /* Weekly view rows: divider lines + left status bar (matches the % colour) */
 .wgrid .wg-row:not(.wg-h):not(.wg-pct){border-bottom:1px solid var(--line);border-left:4px solid var(--line);padding-left:6px}
 .wgrid .wg-row:not(.wg-h):not(.wg-pct):has(.pp-g){border-left-color:var(--pg)}
@@ -1213,8 +1227,14 @@ setInterval(()=>{if(document.visibilityState==="visible"&&!SY.busy)syncNow("pull
 
 const UI=(()=>{try{const u=JSON.parse(lsGet("q4habits.ui")||"{}");return Object.assign({},u&&typeof u==="object"?u:{},{open:Array.isArray(u.open)?u.open:[],todayMode:u.todayMode||"priority",hideDone:!!u.hideDone,hideToday:!!u.hideToday,todayFilter:u.todayFilter==="done"?"done":"todo"})}catch(e){return {open:[],todayMode:"priority"}}})();
 const LOOKS=[["industrial","Industrial"],["bold","Bold"],["classic","Classic"]];
-function applyTheme(){const t=(typeof D!=="undefined"&&D.cfg&&D.cfg.theme)||"industrial";if(t==="industrial"||t==="bold")document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
-  const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",{industrial:"#17191B",bold:"#111111"}[t]||"#0F1B33")}
+const MODES=[["light","Light"],["dark","Dark"],["auto","Match phone"]],MNAT={industrial:"dark",bold:"light",classic:"auto"};
+/* Look (industrial / bold / classic) plus background: light, dark or match the phone. With no background chosen, each look keeps its natural one. */
+function bgMode(){const c=(typeof D!=="undefined"&&D.cfg)||{},t=c.theme||"industrial";return MODES.some(x=>x[0]===c.bg)?c.bg:MNAT[t]||"auto"}
+function applyTheme(){const t=(typeof D!=="undefined"&&D.cfg&&D.cfg.theme)||"industrial",mo=bgMode(),de=document.documentElement;let dk=mo==="dark";if(mo==="auto"){try{dk=matchMedia("(prefers-color-scheme: dark)").matches}catch(e){}}
+  if(t==="industrial"||t==="bold"){de.dataset.theme=t;if(t==="industrial"&&!dk)de.dataset.mode="light";else if(t==="bold"&&dk)de.dataset.mode="dark";else delete de.dataset.mode}
+  else{delete de.dataset.mode;if(mo==="auto")delete de.dataset.theme;else de.dataset.theme=mo}
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="industrial"?"#17191B":t==="bold"?(dk?"#111111":"#F4EFE6"):(dk?"#0F1B33":"#FFFFFF"))}
+try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(bgMode()==="auto")applyTheme()})}catch(e){}
 function saveUI(){lsSet("q4habits.ui",JSON.stringify(UI))}
 /* Text size: every font size in the app is multiplied by --fs, so text grows or shrinks while the layout keeps its shape. Saved per device. */
 const FONTS=[["s","Small",0.9],["m","Default",1],["l","Large",1.15]];
@@ -2086,7 +2106,9 @@ function vSetup(M){const c=cfg();const areas=[];c.habits.forEach(h=>{if(areas.in
   {const cur=(FONTS.find(x=>x[0]===UI.fontSize)||FONTS[1])[0];
    h+='<section class="card set"><div class="row"><h2>Text size</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Text size">'+FONTS.map(([v,l])=>'<button type="button" data-act="fsize" data-v="'+v+'" aria-pressed="'+(cur===v)+'"><span class="fs-'+v+'">'+l+'</span></button>').join("")+'</div></div><p class="note">Makes all the text in the app smaller or larger on this device.</p></section>'}
   {const ct=cfg().theme||"industrial";
-   h+='<section class="card set"><div class="row"><h2>Look</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Look">'+LOOKS.map(([v,l])=>'<button type="button" data-act="look" data-v="'+v+'" aria-pressed="'+(ct===v)+'">'+l+'</button>').join("")+'</div></div><p class="note">Industrial: dark, safety yellow, square edges. Bold: cream, black outlines, orange and electric blue, heavy type. Classic: the original light navy look, which follows your phone’s light or dark mode.</p></section>'}
+   h+='<section class="card set"><div class="row"><h2>Look</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Look">'+LOOKS.map(([v,l])=>'<button type="button" data-act="look" data-v="'+v+'" aria-pressed="'+(ct===v)+'">'+l+'</button>').join("")+'</div></div><p class="note">Industrial: safety yellow, square edges. Bold: black outlines, orange and electric blue, heavy type. Classic: the original navy look. Pick light or dark below.</p></section>'}
+  {const cb=bgMode();
+   h+='<section class="card set"><div class="row"><h2>Background</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Background">'+MODES.map(([v,l])=>'<button type="button" data-act="bgmode" data-v="'+v+'" aria-pressed="'+(cb===v)+'">'+l+'</button>').join("")+'</div></div><p class="note">Light or dark background for any look. Match phone switches with your phone’s light or dark mode.</p></section>'}
   {const cv=cfg().voice||"honest",V=(VOICES.find(v=>v[0]===cv)||VOICES[1]);
    h+='<section class="card set"><div class="row"><h2>App voice</h2></div><div class="seg vseg" role="group" aria-label="App voice">'+VOICES.map(([v,l])=>'<button type="button" data-act="avoice" data-v="'+v+'" aria-pressed="'+(cv===v)+'">'+l+'</button>').join("")+'</div><p class="note">How Today talks to you about misses: from kind, to plain facts, to harsh, to no filter (swearing). For example: <i>'+esc(V[2].sample)+'</i>. Your coach has its own voice on the Coach tab.</p></section>'}
   h+='<section class="card set"><div><h2>Connect Claude for coaching</h2><p class="note" style="margin-top:4px">Optional. Paste an Anthropic API key to get one-tap coaching on the Coach screen. Create a key at console.anthropic.com under API keys; requests are billed to that account. The key is stored only in this browser and sent only to api.anthropic.com.</p></div>'+
@@ -2141,6 +2163,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-nav],[data
   if(a==="hall"||a==="openhabits"){S.edit=null;S.confirm=null;go("goals");setTimeout(()=>{const el=document.getElementById("areas-ed");if(el)el.scrollIntoView({block:"start"})},40);return}
   if(a==="fsize"){UI.fontSize=b.dataset.v;saveUI();applyFont();render();const f=document.querySelector('[data-act="fsize"][data-v="'+b.dataset.v+'"]');if(f)f.focus({preventScroll:true});return}
   if(a==="planskip"){UI.planSkip=Number(b.dataset.w);saveUI();return render()}
+  if(a==="bgmode"){cfg().bg=b.dataset.v;persist();applyTheme();render();const f=document.querySelector('[data-act="bgmode"][data-v="'+b.dataset.v+'"]');if(f)f.focus({preventScroll:true});return}
   if(a==="look"){cfg().theme=b.dataset.v;persist();applyTheme();render();const f=document.querySelector('[data-act="look"][data-v="'+b.dataset.v+'"]');if(f)f.focus({preventScroll:true});return}
   if(a==="avoice"){cfg().voice=b.dataset.v;persist();render();const f=document.querySelector('[data-act="avoice"][data-v="'+b.dataset.v+'"]');if(f)f.focus({preventScroll:true});return}
   if(a==="nudgeok"){cfg().nudgeSeen=SY.nudge;persist();return render()}
