@@ -469,6 +469,16 @@ html[data-theme="industrial"][data-mode="light"],html[data-theme="bold"]:not([da
 .pp{font-weight:800;letter-spacing:0;text-transform:none}
 .pp.pp-g{color:var(--pg)}.pp.pp-y{color:var(--py)}.pp.pp-r{color:var(--pr)}
 .wg-c .pp{display:block;margin-top:1px}
+/* Weekly view rows: divider lines + left status bar (matches the % colour) */
+.wgrid .wg-row:not(.wg-h):not(.wg-pct){border-bottom:1px solid var(--line);border-left:4px solid var(--line);padding-left:6px}
+.wgrid .wg-row:not(.wg-h):not(.wg-pct):has(.pp-g){border-left-color:var(--pg)}
+.wgrid .wg-row:not(.wg-h):not(.wg-pct):has(.pp-y){border-left-color:var(--py)}
+.wgrid .wg-row:not(.wg-h):not(.wg-pct):has(.pp-r){border-left-color:var(--pr)}
+.wgrid .wg-area{border-top:2px solid var(--accent)}
+/* Full habit names: tighter day columns on phones, wrap up to 3 lines, hyphenate only very long words */
+.wgrid .wg-n{display:block;-webkit-line-clamp:unset;overflow:visible;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
+@media (max-width:639px){.wgrid .wg-row{grid-template-columns:minmax(0,1fr) repeat(7,26px) 40px;column-gap:2px}.wgrid .wg-n{font-size:calc(12px*var(--fs,1))}.wgrid .cell{width:25px;height:25px}}
+
 .wg-area{display:flex;justify-content:space-between;align-items:center;min-height:30px;border-top:1px solid var(--line);margin-top:2px;font-size:calc(11px*var(--fs,1));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .wg-cell{display:grid;place-items:center;height:42px}.wg-cell.td{background:var(--today-soft)}
 .wgrid .cell{width:26px;height:26px;border-radius:13px;margin:0;border:0;padding:0;background:transparent;color:var(--accent-ink)}
