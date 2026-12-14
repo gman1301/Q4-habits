@@ -109,7 +109,8 @@ p{margin:0}
 .numin::-webkit-inner-spin-button,.numin::-webkit-outer-spin-button,.numcell::-webkit-inner-spin-button,.numcell::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .numin,.numcell{-moz-appearance:textfield;appearance:textfield}
 .numcell{width:44px;text-align:center;font-weight:700;font-size:calc(14px*var(--fs,1));padding:0;color:var(--ink)}
-.numcell.met{background:var(--ok);border-color:var(--ok);color:#fff}
+.numcell.met{background:var(--met,#2F7D4F);border-color:var(--met,#2F7D4F);color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--met:#2E8B57}}
 @media (max-width:520px){.habit.num .stepper{flex:1 1 100%;padding-left:40px}}
 .habit .nm{flex:1;min-width:0}
 .habit .nm b{display:block;font-weight:600}
@@ -431,7 +432,7 @@ h1.mid{font-size:calc(28px*var(--fs,1));font-weight:800;letter-spacing:-.02em;li
 .hrow.num .stepper{padding:0;flex:none}
 .hrow.num .stepper .iconbtn{width:36px;height:36px}
 .hrow.num .numin{width:52px}
-.hrow.num[data-met="true"] .numin{border-color:var(--accent);background:var(--soft);color:var(--accent)}
+.hrow.num[data-met="true"] .numin{border-color:var(--met,#2F7D4F);background:var(--met,#2F7D4F);color:#fff}
 @media (max-width:520px){.hrow.num .stepper{flex:none;padding-left:0}}
 .metbtn{width:100%;height:48px;border-radius:14px;border:1px dashed #C9D1E0;background:transparent;font-weight:600;font-size:calc(14px*var(--fs,1));color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px}
 .editlink{margin-top:4px}
@@ -468,7 +469,7 @@ h1.mid{font-size:calc(28px*var(--fs,1));font-weight:800;letter-spacing:-.02em;li
 .wgrid .cell.d-todayplan{border:2px dashed var(--today);background:var(--panel)}.wgrid .cell.d-plan{border:1.5px dashed var(--accent)}.wgrid .cell.d-future{border:1.5px solid var(--line)}
 .wgrid .cell.plan{border-width:1.5px}
 .wgrid .numcell{font-size:calc(11px*var(--fs,1));font-weight:700;color:var(--ink);text-align:center}
-.wgrid .numcell.met{background:var(--accent);color:var(--accent-ink)}
+.wgrid .numcell.met{background:var(--met,#2F7D4F);border-color:var(--met,#2F7D4F);color:#fff}
 .wgrid .cell:disabled{opacity:.3}
 .legend2{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:calc(12px*var(--fs,1));font-weight:600;color:var(--muted);align-items:center;padding:0 4px}
 .legend2 span{display:inline-flex;align-items:center;gap:6px}
@@ -1012,7 +1013,7 @@ const K=(()=>{try{return JSON.parse(lsGet(KEYSTORE)||"{}")}catch(e){return{}}})(
 let storeOK=true, saveTimer=null, edits=0, saving=false;
 function writeLocal(){if(VIEW)return;clearTimeout(saveTimer);saving=true;setStatus();
   saveTimer=setTimeout(()=>{D.savedAt=new Date().toISOString();storeOK=lsSet(STORE,JSON.stringify(D));saving=false;setStatus()},250)}
-function persist(){if(VIEW)return;edits++;D.dirty=true;writeLocal();scheduleSync()}
+function persist(){if(VIEW)return;numTicks();edits++;D.dirty=true;writeLocal();scheduleSync()}
 if(!hadStore&&!VIEW){D.savedAt=new Date().toISOString();storeOK=lsSet(STORE,JSON.stringify(D))}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 function saveKey(){lsSet(KEYSTORE,JSON.stringify(K))}
@@ -1217,6 +1218,11 @@ function val(k,id){const o=D.vals[k];return o&&o[id]!=null?o[id]:null}
 function setVal(k,id,v){if(v==null||!isFinite(v)||v<=0){if(D.vals[k]){delete D.vals[k][id];if(!Object.keys(D.vals[k]).length)delete D.vals[k]}return}
   D.vals[k]=Object.assign({},D.vals[k]||{},{[id]:Math.round(v*100)/100})}
 function has(k,id){const h=hab(id);if(isNum(h)){const v=val(k,id);return v!=null&&v>=(h.target||1)}const a=D.ticks[k];return !!a&&a.indexOf(id)>=0}
+/* A number habit that reaches its daily target is also stored as a check-off for that day (like Pomodoro habits), so the day counts everywhere the ticks are read. The amount stays in vals. */
+function numTicks(){const hs=(D.cfg.habits||[]).filter(isNum);if(!hs.length)return;const days={};Object.keys(D.ticks||{}).forEach(k=>days[k]=1);Object.keys(D.vals||{}).forEach(k=>days[k]=1);
+  Object.keys(days).forEach(k=>hs.forEach(h=>{const v=val(k,h.id),want=v!=null&&v>=(h.target||1),arr=D.ticks[k]||[],i=arr.indexOf(h.id);
+    if(want&&i<0){D.ticks[k]=arr.concat(h.id);if(D.miss&&D.miss[k])setMiss(k,h.id,false)}else if(!want&&i>=0){arr.splice(i,1);if(arr.length)D.ticks[k]=arr;else delete D.ticks[k]}}))}
+if(!VIEW&&!D.cfg.migNumTick){numTicks();D.cfg.migNumTick=true;if(hadStore)lsSet(STORE,JSON.stringify(D))}
 const nf=v=>v==null?"":String(Math.round(v*100)/100);
 function unitTxt(h){return nf(h.target||1)+(h.unit?" "+h.unit:"")}
 function purge(ids){Object.keys(D.ticks).forEach(k=>{const arr=D.ticks[k].filter(x=>ids.indexOf(x)<0);if(arr.length)D.ticks[k]=arr;else delete D.ticks[k]});
