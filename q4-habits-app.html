@@ -461,11 +461,14 @@ h1.mid{font-size:calc(28px*var(--fs,1));font-weight:800;letter-spacing:-.02em;li
 .wg-d.td{background:#0F1B33;color:#fff}
 .wg-n{font-size:calc(13px*var(--fs,1));font-weight:600;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .wg-c{text-align:right;font-size:calc(12.5px*var(--fs,1));font-weight:700;color:var(--muted)}.wg-c.met{color:var(--accent)}
-/* Weekly % of target: green at 100%, yellow over 50%, red at 50% or below */
-.pp{display:inline-block;min-width:34px;text-align:center;padding:1px 5px;border-radius:9px;font-size:calc(11px*var(--fs,1));font-weight:800;line-height:1.5;letter-spacing:0;text-transform:none}
-.pp-g{background:#2F7D4F;color:#fff}.pp-y{background:#F5C400;color:#111}.pp-r{background:#C8382B;color:#fff}
-.wg-c .pp{display:block;margin:2px 0 0 auto;width:max-content}
-html[data-theme="industrial"] .pp,html[data-theme="bold"] .pp{border-radius:0}
+/* Weekly % of target: coloured text only. Green at 100%, yellow over 50%, red at 50% or below */
+:root{--pg:#1E7B45;--py:#B08000;--pr:#C0392B}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pg:#4CD07D;--py:#F5C400;--pr:#FF6B5E}}
+html[data-theme="dark"],html[data-theme="industrial"],html[data-theme="bold"][data-mode="dark"],html[data-theme="bold"] .wg-pct.all{--pg:#4CD07D;--py:#F5C400;--pr:#FF6B5E}
+html[data-theme="industrial"][data-mode="light"],html[data-theme="bold"]:not([data-mode="dark"]){--pg:#1E7B45;--py:#B08000;--pr:#C0392B}
+.pp{font-weight:800;letter-spacing:0;text-transform:none}
+.pp.pp-g{color:var(--pg)}.pp.pp-y{color:var(--py)}.pp.pp-r{color:var(--pr)}
+.wg-c .pp{display:block;margin-top:1px}
 .wg-area{display:flex;justify-content:space-between;align-items:center;min-height:30px;border-top:1px solid var(--line);margin-top:2px;font-size:calc(11px*var(--fs,1));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .wg-cell{display:grid;place-items:center;height:42px}.wg-cell.td{background:var(--today-soft)}
 .wgrid .cell{width:26px;height:26px;border-radius:13px;margin:0;border:0;padding:0;background:transparent;color:var(--accent-ink)}
