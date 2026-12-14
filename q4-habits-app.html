@@ -469,6 +469,8 @@ html[data-theme="industrial"][data-mode="light"],html[data-theme="bold"]:not([da
 .pp{font-weight:800;letter-spacing:0;text-transform:none}
 .pp.pp-g{color:var(--pg)}.pp.pp-y{color:var(--py)}.pp.pp-r{color:var(--pr)}
 .wg-c .pp{display:block;margin-top:1px}
+.hedit{grid-template-columns:34px minmax(0,1fr) 64px 150px 40px 40px}@media (max-width:560px){.hedit{grid-template-columns:34px minmax(0,1fr) 64px 40px 40px}}
+.archlist{margin-top:10px;display:grid;gap:8px}.archrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.archrow .grow{flex:1;min-width:140px}
 /* Background fixes for the newly selectable modes */
 html[data-theme="bold"][data-mode="dark"] :is(.btn,.btn.danger,.chip,.seg,.dayb,.inp,select,textarea,.nudge.warnb){background:var(--panel);color:var(--ink);border-color:var(--line)}
 html[data-theme="bold"][data-mode="dark"] .btn.danger{color:var(--bad);border-color:var(--bad)}
@@ -1281,20 +1283,24 @@ function ensureHist(){if(VIEW)return;const c=cfg(),t=today();let ch=false;D.hist
   Object.keys(D.ticks).forEach(k=>(D.ticks[k]||[]).forEach(id=>mark(k,id)));Object.keys(D.vals).forEach(k=>Object.keys(D.vals[k]||{}).forEach(id=>mark(k,id)));
   for(let w=1;w<=c.weeks;w++){if(we(w)>=t)break;if(D.hist[w])continue;const std={};c.habits.forEach(h=>{if(first[h.id]==null||first[h.id]<=w)std[h.id]=h.std});D.hist[w]={std,at:key(t)};ch=true}
   if(ch)persist()}
+/* Archive: an archived habit is hidden from its archive week on, but keeps every finished week and all check-offs, so past scores never change. Restore brings it back. */
+function arcWeek(h){return h&&h.arc?Math.max(1,weekOf(pd(h.arc))):null}
+function liveIn(x,w){return !x.arcW||w<x.arcW}
+function forWeek(M,w){const f=l=>l.filter(x=>liveIn(x,w)).map(x=>x.arcW?{...x,std:x.ostd}:x);return {...M,hs:f(M.hs),areas:M.areas.map(a=>({...a,list:f(a.list)})).filter(a=>a.list.length)}}
 function model(){
   const c=cfg(),H=c.habits,N=c.weeks,t=today();
   let cw=null;for(let w=1;w<=N;w++){if(we(w)>=t){cw=w;break}} if(t<start())cw=1;
   const done=H.map(h=>{const a=[];for(let w=1;w<=N;w++){let n=0;for(let i=0;i<7;i++)if(has(key(add(ws(w),i)),h.id))n++;a.push(n)}return a});
   const logged=[];for(let w=1;w<=N;w++)logged.push(we(w)<t);
   let lw=0,wl=0;logged.forEach((l,i)=>{if(l){lw=i+1;wl++}});
-  const hs=H.map((h,i)=>{const d=done[i],sw=[];for(let w=1;w<=N;w++)sw.push(logged[w-1]?stdOf(h,w):h.std);
+  const hs=H.map((h,i)=>{const d=done[i],sw=[],aw=arcWeek(h);for(let w=1;w<=N;w++)sw.push(aw&&w>=aw?null:logged[w-1]?stdOf(h,w):h.std);
     const met=d.map((n,j)=>sw[j]>0&&n>=sw[j]);let Dn=0,T=0,bonus=0,Cc=0,CT=0;
     for(let j=0;j<N;j++){if(!logged[j]||!(sw[j]>0))continue;T++;if(met[j])Dn++;bonus+=Math.max(0,d[j]-sw[j]);Cc+=Math.min(d[j],sw[j]);CT+=sw[j]}
     const p=T?Dn/T:null;let streak=null,best=null,trend=null;
     if(T){let run=0;best=0;for(let j=0;j<N;j++){if(!logged[j]||!(sw[j]>0))continue;run=met[j]?run+1:0;best=Math.max(best,run)}streak=run;
       if(lw>=2){const last=d[lw-1];let s=0,k=0;for(let n=Math.max(1,lw-3);n<lw;n++){s+=d[n-1];k++}const prev=k?s/k:0;trend={last,prev,dir:last>prev?1:last<prev?-1:0}}}
     let sums=null;if(isNum(h)){sums=[];for(let w=1;w<=N;w++){let s=0;for(let j=0;j<7;j++)s+=val(key(add(ws(w),j)),h.id)||0;sums.push(Math.round(s*100)/100)}}
-    return {...h,i,done:d,sw,met,sums,D:Dn,T,p,s:st(p),C:Cc,CT,cp:CT?Cc/CT:null,streak,best,trend,bonus,needed:null,cur:cw?d[cw-1]:0}});
+    return {...h,i,done:d,sw,met,sums,D:Dn,T,p,s:st(p),C:Cc,CT,cp:CT?Cc/CT:null,streak,best,trend,bonus,needed:null,cur:cw?d[cw-1]:0,ostd:h.std,arcW:aw,std:aw?0:h.std}});
   const wkMet=(list,w)=>{let a=0,b=0;list.forEach(h=>{const s=h.sw[w-1];if(s>0){b++;if(h.done[w-1]>=s)a++}});return {a,b,p:b?a/b:null}};
   const areaNames=c.areas.filter(a=>H.some(h=>h.area===a));H.forEach(h=>{if(areaNames.indexOf(h.area)<0)areaNames.push(h.area)});
   const areas=areaNames.map(a=>{const list=hs.filter(h=>h.area===a);let Dn=0,T=0,Cc=0,CT=0;list.forEach(h=>{Dn+=h.D;T+=h.T;Cc+=h.C;CT+=h.CT});
@@ -1405,12 +1411,12 @@ function editForm(g){const f=(k,l,v,t,full)=>'<div class="fld'+(full?" full":"")
   return '<div class="gedit">'+f("name","Goal",g.name,"text",true)+sel("area","Area",c.areas.map(a=>[a,a]),g.area)+f("unit","Unit",g.unit)+sel("dir","Better is",[["up","Higher"],["down","Lower"]],g.dir==="down"?"down":"up")+
    sel("kind","Type",[["count","Number or running total"],["rating","Weekly 1–10 rating"]],g.kind==="rating"?"rating":"count")+f("start","Starting value",g.start,"number")+f("target","Target",g.target,"number")+
    f("leadName","Weekly lead measure (optional)",g.lead?g.lead.name:"")+f("leadTarget","Lead target per week",g.lead?g.lead.target:"","number")+
-   '<div class="fld full"><label>Linked habits</label>'+c.areas.map(a=>{const hs=c.habits.filter(h=>h.area===a);return hs.length?'<div class="eyebrow" style="margin-top:6px">'+esc(a)+'</div><div class="hchk">'+hs.map(h=>'<label><input type="checkbox" data-gh="'+esc(h.id)+'" data-g="'+esc(g.id)+'"'+((g.habits||[]).indexOf(h.id)>=0?" checked":"")+'> '+esc(h.name)+'</label>').join("")+'</div>':''}).join("")+'</div></div>'}
+   '<div class="fld full"><label>Linked habits</label>'+c.areas.map(a=>{const hs=c.habits.filter(h=>h.area===a&&!h.arc);return hs.length?'<div class="eyebrow" style="margin-top:6px">'+esc(a)+'</div><div class="hchk">'+hs.map(h=>'<label><input type="checkbox" data-gh="'+esc(h.id)+'" data-g="'+esc(g.id)+'"'+((g.habits||[]).indexOf(h.id)>=0?" checked":"")+'> '+esc(h.name)+'</label>').join("")+'</div>':''}).join("")+'</div></div>'}
 function setGE(g,k,v){if(k==="start"||k==="target")g[k]=gnum(v);else if(k==="leadName"){if(v.trim()){g.lead=g.lead||{target:null};g.lead.name=v}else g.lead=null}else if(k==="leadTarget"){if(g.lead)g.lead.target=gnum(v)}else{g[k]=v;if(k==="unit")g.money=/^\$|saved|dollar/i.test(v)}}
 function habitsEditor(){const c=cfg();let h='';
   const tickCount=id=>Object.values(D.ticks).reduce((s,a)=>s+(a.indexOf(id)>=0?1:0),0)+Object.values(D.vals).reduce((s,o)=>s+(o[id]!=null?1:0),0);
   h+='<section class="card set" id="areas-ed"><div><div class="row"><h2>Life areas and habits</h2><span class="spacer"></span><button class="btn sm" type="button" data-act="openall">Open all</button><button class="btn sm" type="button" data-act="closeall">Close all</button></div><p class="note" style="margin-top:4px">Rename an area by editing its name. Standard is days per week (0–7); 0 means tracked with no weekly target, so it never counts against you. Tap an area to open or close it. Use the area menu to move a habit. Deleting a habit or area removes its check-offs.</p></div>'+
-   c.areas.map((a,ai)=>{const open=UI.open.indexOf(a)>=0;const list=c.habits.map((x,i)=>({x,i})).filter(o=>o.x.area===a);
+   c.areas.map((a,ai)=>{const open=UI.open.indexOf(a)>=0;const list=c.habits.map((x,i)=>({x,i})).filter(o=>o.x.area===a&&!o.x.arc);
     const head=S.confirm==="area"+ai?'<div class="confirmbox"><p><b>Delete '+esc(a)+'?</b> '+(list.length?'Its '+list.length+' habit'+(list.length===1?"":"s")+' and their check-offs will be removed.':'It has no habits.')+'</p><button class="btn danger sm" type="button" data-act="delarea" data-i="'+ai+'">Delete area</button><button class="btn sm" type="button" data-act="cancel">Cancel</button></div>':
       '<label class="cap" style="flex:1;min-width:180px">Name <input class="inp area-name" aria-label="Area name" data-af="'+ai+'" value="'+esc(a)+'"></label><button class="btn danger sm" type="button" data-act="askdelarea" data-i="'+ai+'">Delete area</button>';
     const sum='<button type="button" class="aedit-h" data-act="togglearea" data-i="'+ai+'" aria-expanded="'+open+'"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>'+esc(a)+'</b><span class="spacer"></span><span class="note">'+list.length+' habit'+(list.length===1?"":"s")+'</span></button>';
@@ -1421,7 +1427,7 @@ function habitsEditor(){const c=cfg();let h='';
        '<div class="hedit" style="display:block"><div class="confirmbox"><p><b>Delete '+esc(x.name)+'?</b> '+(n?n+' check-off'+(n===1?"":"s")+' will be removed.':'It has no check-offs.')+'</p><button class="btn danger sm" type="button" data-act="delhabit" data-i="'+i+'">Delete habit</button><button class="btn sm" type="button" data-act="cancel">Cancel</button></div></div>':
        '<div class="hedit"><div class="mv"><button type="button" data-act="movehabit" data-i="'+i+'" data-d="-1" aria-label="Move '+esc(x.name)+' up"'+(li===0?" disabled":"")+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" data-act="movehabit" data-i="'+i+'" data-d="1" aria-label="Move '+esc(x.name)+' down"'+(li===list.length-1?" disabled":"")+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><input class="inp" aria-label="Habit name" data-hf="name" data-i="'+i+'" value="'+esc(x.name)+'"><input class="inp" aria-label="Days per week for '+esc(x.name)+'" title="Days per week (0 = no weekly target)" type="number" min="0" max="7" data-hf="std" data-i="'+i+'" value="'+x.std+'">'+
        '<select class="ar-sel" aria-label="Area for '+esc(x.name)+'" data-hf="area" data-i="'+i+'">'+c.areas.map(o=>'<option'+(o===a?" selected":"")+'>'+esc(o)+'</option>').join("")+'</select>'+
-       '<button class="iconbtn" type="button" data-act="askdel" data-i="'+i+'" aria-label="Delete '+esc(x.name)+'">×</button>'+
+       '<button class="iconbtn" type="button" data-act="askdel" data-i="'+i+'" aria-label="Delete '+esc(x.name)+'">×</button><button class="iconbtn" type="button" data-act="archhabit" data-i="'+i+'" aria-label="Archive '+esc(x.name)+'" title="Archive: hide it but keep its history"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5h16v4H4zM5 9v10h14V9M10 13h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button>'+
        '<div class="hsub"><span class="cap">'+(x=>x.length?'Goal: '+esc(x.join(", ")):'Not linked to a goal')(D.goals?D.goals.list.filter(g=>(g.habits||[]).indexOf(x.id)>=0).map(g=>g.name):[])+'</span><label class="cap">Track as <select data-hf="type" data-i="'+i+'" aria-label="Track '+esc(x.name)+' as"><option value="check"'+(isNum(x)||S.convert===i?"":" selected")+'>Checkbox</option><option value="number"'+(isNum(x)||S.convert===i?" selected":"")+'>Number</option></select></label>'+
        (S.convert===i?'<div class="confirmbox" style="background:var(--soft);border-color:var(--line)"><p>Set the daily amount that counts as done. Past check-offs are recorded at this amount.</p>'+
          '<label class="cap">Daily target <input class="inp" id="cv-target" type="number" min="0" step="any" inputmode="decimal" value="1" style="width:72px"></label><label class="cap">Unit <input class="inp" id="cv-unit" placeholder="e.g. litres" style="width:120px"></label>'+
@@ -1429,6 +1435,10 @@ function habitsEditor(){const c=cfg();let h='';
        isNum(x)?'<label class="cap">Daily target <input class="inp" type="number" min="0" step="any" inputmode="decimal" data-hf="target" data-i="'+i+'" value="'+nf(x.target||1)+'" aria-label="Daily target for '+esc(x.name)+'"></label><label class="cap">Unit <input class="inp" data-hf="unit" data-i="'+i+'" value="'+esc(x.unit||"")+'" placeholder="e.g. pomodoros" aria-label="Unit for '+esc(x.name)+'"></label>':'<label class="cap">Pomodoros a day <input class="inp" type="number" min="0" max="12" step="1" inputmode="numeric" data-hf="pomo" data-i="'+i+'" value="'+(Number(x.pomo)||0)+'" style="width:64px" aria-label="Pomodoro goal per day for '+esc(x.name)+'"></label><span class="note">'+(Number(x.pomo)>0?'Done at '+x.pomo+' Pomodoro'+(x.pomo>1?'s':'')+' a day':'0 = normal tick')+'</span>')+'</div></div>'}).join("")+
      '<p style="margin-top:10px"><button class="btn sm" type="button" data-act="addhabit" data-a="'+ai+'">+ Add habit to '+esc(a)+'</button></p></div></div>'}).join("")+
    '<div class="row"><input class="inp" id="new-area" aria-label="New area name" placeholder="New area, e.g. Spirituality" style="flex:1;min-width:180px"><button class="btn primary" type="button" data-act="addarea">Add area</button></div></section>';
+  {const A=c.habits.map((x,i)=>({x,i})).filter(o=>o.x.arc);
+   h+='<section class="card set" id="arch-ed"><div><h2>Archived habits</h2><p class="note" style="margin-top:4px">Archived habits are hidden from Today, the week grid and coaching from the week you archive them. Their check-offs and finished weeks are kept, so past scores stay the same. Restore one to bring it back with its history.</p></div>'+
+    (A.length?'<div class="archlist">'+A.map(({x,i})=>'<div class="archrow">'+(S.confirm==="del"+i?'<span class="note"><b>Delete '+esc(x.name)+' for good?</b> Its check-offs are removed and past scores change.</span><button class="btn danger sm" type="button" data-act="delhabit" data-i="'+i+'">Delete</button><button class="btn sm" type="button" data-act="cancel">Cancel</button>':
+     '<div class="grow"><b>'+esc(x.name)+'</b><div class="note">'+esc(x.area)+' · archived '+esc(fmt(pd(x.arc),{month:"short",day:"numeric"}))+'</div></div><button class="btn sm primary" type="button" data-act="unarch" data-i="'+i+'">Restore</button><button class="btn danger sm" type="button" data-act="askdel" data-i="'+i+'">Delete</button>')+'</div>').join("")+'</div>':'<p class="muted" style="margin-top:10px">No archived habits.</p>')+'</section>'}
   return h}
 function vGoals(M){const G=D.goals;if(!G)return '<div class="empty">Loading your goals…</div>';const dl=pd(G.deadline||key(we(M.N))),left=Math.max(0,Math.round((dl-M.t)/DAY));
   let h='<div class="scr-head"><div class="grow"><div class="eyebrow2">'+esc(cfg().label)+' · '+left+' days to '+esc(md(dl))+'</div><h1 class="big">Goals</h1></div></div><p class="note">Each goal is scored by a number you update in the Sunday review and driven by the habits linked to it. The thin line on each bar marks steady pace to '+esc(md(dl))+'.</p>';
@@ -1460,8 +1470,8 @@ function editSheet(M){if(VIEW||!S.edit)return "";const c=cfg(),i=c.habits.findIn
   h+='</div><p class="note">Days per week is the weekly standard. A change applies from this week on; finished weeks keep their old standard.'+(isNum(x)?'':' With a Pomodoro goal, the habit ticks itself once you finish that many in a day; 0 means a normal tick.')+'</p>';
   if(D.goals)h+='<div class="fld"><label for="he-it">If-then plan</label><input class="inp" id="he-it" type="text" data-it="'+esc(x.id)+'" value="'+esc((D.goals.ifthen||{})[x.id]||"")+'" placeholder="If [time or cue], then I [habit]"></div>';
   if(G.length)h+='<fieldset class="shsec"><legend>Helps these goals</legend>'+G.map(g=>'<label><input type="checkbox" data-gh="'+esc(x.id)+'" data-g="'+esc(g.id)+'"'+((g.habits||[]).indexOf(x.id)>=0?" checked":"")+'> '+esc(g.name)+'</label>').join("")+'</fieldset>';
-  h+='<div class="row sheet-foot">'+(S.confirm==="del"+i?'<span class="note"><b>Delete '+esc(x.name)+'?</b> Its check-offs are removed too.</span><button class="btn danger sm" type="button" data-act="delhabit" data-i="'+i+'">Delete</button><button class="btn sm" type="button" data-act="cancel">Keep</button>':
-     '<button class="btn danger sm" type="button" data-act="askdel" data-i="'+i+'">Delete habit</button><button class="linkbtn" type="button" data-act="hall">All habit settings</button><span class="spacer"></span><button class="btn primary" type="button" data-act="hclose">Done</button>')+'</div></div>';
+  h+='<div class="row sheet-foot">'+(S.confirm==="del"+i?'<span class="note"><b>Delete '+esc(x.name)+'?</b> Its check-offs are removed and past scores change. Archive keeps them.</span><button class="btn danger sm" type="button" data-act="delhabit" data-i="'+i+'">Delete</button><button class="btn sm" type="button" data-act="cancel">Keep</button>':
+     '<button class="btn sm" type="button" data-act="archhabit" data-i="'+i+'">Archive</button><button class="btn danger sm" type="button" data-act="askdel" data-i="'+i+'">Delete habit</button><button class="linkbtn" type="button" data-act="hall">All habit settings</button><span class="spacer"></span><button class="btn primary" type="button" data-act="hclose">Done</button>')+'</div></div>';
   return h}
 
 /* Two plain terms used everywhere: "days done" (each tick counts toward the weekly target, capped at it)
@@ -1563,7 +1573,7 @@ function habitRow(x,k,w,stt,miss,M){const on=has(k,x.id),mk=isMiss(k,x.id)&&!on,
     '<div class="stepper"><button class="iconbtn" type="button" data-act="pstep" data-k="'+k+'" data-h="'+esc(x.id)+'" data-d="-1" aria-label="One less Pomodoro on '+esc(x.name)+'"'+(pc?"":" disabled")+'>−</button><b class="pcn" aria-live="polite">'+pc+'<small>/'+g+'</small></b>'+
     '<button class="iconbtn" type="button" data-act="pstep" data-k="'+k+'" data-h="'+esc(x.id)+'" data-d="1" aria-label="One more Pomodoro on '+esc(x.name)+'">+</button></div></div><span class="hact">'+tb+xb+'</span></div>';
   return '<div class="hwrap'+(mk?' miss':'')+'"><div class="habit hrow'+(on?' on':'')+'"><button type="button" class="nm hnb" data-act="hedit" data-h="'+esc(x.id)+'" aria-label="Edit '+esc(x.name)+'">'+title+meta+'</button><button type="button" class="chk" data-act="tick" data-k="'+k+'" data-h="'+esc(x.id)+'" aria-pressed="'+on+'" aria-label="'+esc(x.name)+(on?': done, tap to undo':': tick off')+'">'+CHECK+'</button></div><span class="hact">'+tb+xb+'</span></div>'}
-function routineAreas(M){return M.areas.filter(a=>a.list.filter(x=>!isNum(x)).length>=3)}
+function routineAreas(M){return M.areas.filter(a=>a.list.filter(x=>!isNum(x)&&!x.arc).length>=3)}
 function routineStreak(a,d){let n=0;for(let i=0;i<60;i++){const dt=add(d,-i);if(dt<start())break;const k=key(dt);if(a.list.filter(x=>!isNum(x)).every(x=>has(k,x.id)))n++;else break}return n}
 function routineChips(M,k,mode){return routineAreas(M).map(a=>{const cb=a.list.filter(x=>!isNum(x)),left=cb.filter(x=>!has(k,x.id)).length;
   return '<button type="button" class="btn sm rt" data-act="tickall" data-k="'+k+'" data-a="'+esc(a.name)+'">'+(left?"Tick all":"Untick all")+'</button>'})}
@@ -1571,7 +1581,7 @@ function ring(n,tot,size,stroke,label){const r=(size-stroke)/2,c=2*Math.PI*r,f=t
   return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="'+esc(label)+'"><circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="var(--soft)" stroke-width="'+stroke+'"/>'+
    (f>0?'<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="var(--today)" stroke-width="'+stroke+'" stroke-linecap="round" stroke-dasharray="'+(c*f).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 '+size/2+' '+size/2+')"/>':'')+'</svg>'}
 
-function vToday(M){const d=S.day,k=key(d),w=weekOf(d),isT=k===key(M.t),mode=UI.todayMode||"priority",filt=UI.todayFilter||"todo";
+function vToday(M){M=forWeek(M,weekOf(S.day));const d=S.day,k=key(d),w=weekOf(d),isT=k===key(M.t),mode=UI.todayMode||"priority",filt=UI.todayFilter||"todo";
   const tot=M.hs.length,n=M.hs.filter(h=>has(k,h.id)).length,C=weekCounts(M),evening=isT&&new Date().getHours()>=19;
   const S2=M.hs.map(x=>({x,st:hstat(x,d),miss:missedYesterday(x,d),on:has(k,x.id),mk:isMiss(k,x.id)&&!has(k,x.id)}));
   let h='<div class="scr-head"><div class="grow"><div class="eyebrow2">'+esc(fmt(d,{weekday:"long"}))+(evening?" · evening":"")+' · Week '+w+' of '+M.N+'</div><h1 class="big">'+esc(fmt(d,{month:"long",day:"numeric"}))+'</h1></div>'+
@@ -1628,7 +1638,7 @@ function vToday(M){const d=S.day,k=key(d),w=weekOf(d),isT=k===key(M.t),mode=UI.t
 function planRows(M,w){const fl=M.hs.filter(flexible);
   return '<div class="plist">'+fl.map(x=>{const p=planOf(w,x.id);return '<div class="prow"><div class="pn"><b>'+esc(x.name)+'</b><span class="pc '+(p.length>=x.std?"full":"")+'">'+p.length+' of '+x.std+' days</span></div><div class="pdays" role="group" aria-label="Days for '+esc(x.name)+'">'+
      DAYN.map((dn,di)=>'<button type="button" class="chip pday" data-act="plan" data-w="'+w+'" data-h="'+esc(x.id)+'" data-d="'+di+'" aria-pressed="'+(p.indexOf(di)>=0)+'" aria-label="'+esc(x.name)+' on '+dn+'">'+dn.slice(0,2)+'</button>').join("")+'</div></div>'}).join("")+'</div>'}
-function vWeek(M){const w=S.week,t=key(M.t),days=[];for(let i=0;i<7;i++)days.push(add(ws(w),i));
+function vWeek(M){M=forWeek(M,S.week);const w=S.week,t=key(M.t),days=[];for(let i=0;i<7;i++)days.push(add(ws(w),i));
   const canPlan=w>=(M.cw||1)&&M.hs.some(x=>x.std>0),plan=canPlan&&S.weekMode==="plan",hide=UI.hideDone;
   const isDone=x=>x.sw[w-1]>0&&x.done[w-1]>=x.sw[w-1],nDone=M.hs.filter(isDone).length,nStd=M.hs.filter(x=>x.sw[w-1]>0).length;
   const di=w===M.cw&&M.t>=ws(w)?Math.round((M.t-ws(w))/DAY)+1:null;
@@ -1853,7 +1863,7 @@ function pp(p){if(p==null)return '';const r=Math.round(Math.min(1,p)*100);return
 function wkChecks(list,w){let a=0,b=0;list.forEach(h=>{const s=h.sw?h.sw[w-1]:h.std;if(s>0){a+=Math.min(h.done[w-1],s);b+=s}});return {a,b,p:b?a/b:null}}
 function wkScore(list,w){let a=0,b=0;list.forEach(h=>{const s=h.sw?h.sw[w-1]:h.std;if(s>0){b++;if(h.done[w-1]>=s)a++}});return b?a/b:null}
 const wkDates=w=>md(ws(w))+" - "+md(we(w));
-function dataMsg(M,R,mode){const L=[],cw=M.cw,P=pace(M),T=targetWeek(M,R),done=we(R)<M.t;
+function dataMsg(M,R,mode){M=forWeek(M,R);const L=[],cw=M.cw,P=pace(M),T=targetWeek(M,R),done=we(R)<M.t;
   L.push("TODAY: "+fmt(M.t,{weekday:"long",month:"long",day:"numeric",year:"numeric"})+". Q4 runs "+md(start())+" to "+md(we(M.N))+" in "+M.N+" weeks (Mon-Sun). Current week "+(cw||"-")+(cw?" ("+wkDates(cw)+")":"")+". Finished weeks logged: "+M.wl+".");
   const rws=[R,R-1].filter(w=>w>=1).filter(w=>{const r=D.reviews[String(w)];return r&&(QUESTIONS.some(([id])=>r[id])||r.did)});
   if(rws.length){L.push("\nMY OWN SUNDAY REVIEW. This matters more than any number below: read it first and anchor the coaching on it.");
@@ -1938,13 +1948,13 @@ function commitCard(M,w,full){if(!w)return "";const list=D.commits[w]||[];if(!fu
   let h='<section class="card commit"><div class="row"><h2>Commitments · week '+w+'</h2><span class="spacer"></span>'+(full?'':'<button class="btn sm" type="button" data-nav="coach">Coach</button>')+'</div>';
   const linkLine=(c,ww)=>{const hh=c.habit&&M.hs.find(x=>x.id===c.habit);return hh?'<span class="note">Linked to '+esc(hh.name)+' · '+hh.done[ww-1]+'/'+hh.std+' in week '+ww+'</span>':''};
   const chips=(c,ww)=>{const am=autoMark(c,ww,M);return MARKS.map(([v,l])=>'<button type="button" class="chip m-'+v+(!c.mark&&am===v?" auto":"")+'" data-act="mark" data-w="'+ww+'" data-c="'+c.id+'" data-m="'+v+'" aria-pressed="'+(c.mark===v)+'"'+(!c.mark&&am===v?' title="Suggested from your ticks"':'')+'>'+l+(!c.mark&&am===v?" ?":"")+'</button>').join("")};
-  const linkSel=(c,ww)=>'<select class="clink" data-clink="'+c.id+'" data-w="'+ww+'" aria-label="Habit this commitment supports"><option value="">No linked habit</option>'+M.hs.map(x=>'<option value="'+esc(x.id)+'"'+(c.habit===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select>';
+  const linkSel=(c,ww)=>'<select class="clink" data-clink="'+c.id+'" data-w="'+ww+'" aria-label="Habit this commitment supports"><option value="">No linked habit</option>'+M.hs.filter(x=>!x.arc).map(x=>'<option value="'+esc(x.id)+'"'+(c.habit===x.id?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select>';
   h+=list.length?'<div class="clist">'+list.map(c=>'<div class="citem"><p>'+esc(c.text)+'</p>'+(full?linkSel(c,w):linkLine(c,w))+'<div class="row">'+chips(c,w)+(full?'<button type="button" class="iconbtn sm" data-act="delcommit" data-w="'+w+'" data-c="'+c.id+'" aria-label="Remove commitment">×</button>':'')+'</div></div>').join("")+'</div>':
     '<p class="muted" style="margin-top:6px">No commitments yet. Weekly coaching sets three for you, or add your own.</p>';
   if(full)h+='<div class="row" style="margin-top:10px"><input class="inp" id="commit-in" data-w="'+w+'" placeholder="If [trigger], then I [action]." style="flex:1;min-width:200px" aria-label="New commitment"><button class="btn" type="button" data-act="addcommit">Add</button></div>';
   if(prev.length)h+='<details style="margin-top:10px"><summary class="note" style="cursor:pointer">Week '+prevW+' commitments ('+prev.filter(c=>(c.mark||autoMark(c,prevW,M))==="kept").length+' of '+prev.length+' kept)</summary><div class="clist">'+prev.map(c=>'<div class="citem"><p>'+esc(c.text)+'</p>'+linkLine(c,prevW)+'<div class="row">'+chips(c,prevW)+'</div></div>').join("")+'</div></details>';
   return h+'</section>'}
-function coachLists(M){const rated=M.hs.filter(h=>h.p!=null);
+function coachLists(M){const rated=M.hs.filter(h=>h.p!=null&&!h.arc);
   const strong=rated.slice().sort((a,b)=>b.p-a.p).slice(0,3),fix=rated.slice().sort((a,b)=>a.p-b.p).slice(0,3);
   const gap=rated.slice().sort((a,b)=>(b.T-b.D)-(a.T-a.D))[0];const weak=M.areas.filter(a=>a.p!=null).sort((a,b)=>a.p-b.p)[0];
   return {strong,fix,gap,weak,streak3:M.hs.filter(h=>h.streak>=3).length}}
@@ -2070,7 +2080,7 @@ function shareCard(M){const c=cfg(),C=c.shareCfg,sec=C.sections||{},hide=C.hide|
   let wo='';for(let i=last;i>=1;i--)wo+='<option value="'+i+'"'+(i===pw?" selected":"")+'>Week '+i+' · '+esc(md(ws(i))+' – '+md(we(i)))+'</option>';
   h+='<div class="fld"><label for="sh-week">Share up to</label><select id="sh-week" data-shc="week">'+wo+'</select></div>';
   h+='<fieldset class="shsec"><legend>Include</legend><label><input type="checkbox" data-shc="trend"'+(sec.trend?" checked":"")+'> Week-by-week trend</label><label><input type="checkbox" data-shc="pomo"'+(sec.pomo?" checked":"")+'> Pomodoro totals</label><label>Goals <select data-shc="goals"><option value="">Don’t share</option><option value="status"'+(sec.goals==="status"?" selected":"")+'>Progress only</option><option value="numbers"'+(sec.goals==="numbers"?" selected":"")+'>Progress and numbers</option></select></label></fieldset>';
-  h+='<fieldset class="shsec"><legend>Habits to share · '+(c.habits.length-hide.filter(id=>hab(id)).length)+' of '+c.habits.length+'</legend>'+c.habits.map(x=>'<label><input type="checkbox" data-shh="'+esc(x.id)+'"'+(hide.indexOf(x.id)<0?" checked":"")+'> '+esc(x.name)+'</label>').join("")+'</fieldset>';
+  h+='<fieldset class="shsec"><legend>Habits to share · '+(c.habits.filter(x=>!x.arc).length-hide.filter(id=>hab(id)&&!hab(id).arc).length)+' of '+c.habits.filter(x=>!x.arc).length+'</legend>'+c.habits.filter(x=>!x.arc).map(x=>'<label><input type="checkbox" data-shh="'+esc(x.id)+'"'+(hide.indexOf(x.id)<0?" checked":"")+'> '+esc(x.name)+'</label>').join("")+'</fieldset>';
   h+='<div class="fld"><label for="sh-until">Stop sharing after (optional)</label><input class="inp" type="date" id="sh-until" data-shc="until" value="'+esc(C.until||"")+'"></div>';
   h+='<label class="shauto"><input type="checkbox" data-shc="auto"'+(C.auto?" checked":"")+'> Keep it up to date: when a week finishes, add it to the report automatically the next time you open the app</label>';
   h+='<p class="note">The page has a Send a nudge button. When someone taps it, you see a check-in note on Today.</p>';
@@ -2193,7 +2203,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-nav],[data
   if(a==="dorollover"){const M=model(),c=cfg(),lab=(document.getElementById("roll-label").value||"").trim()||nextLabel(c.label),st=document.getElementById("roll-start").value,wk=Math.max(4,Math.min(26,Math.round(Number(document.getElementById("roll-weeks").value)||13)));
     if(!/^\d{4}-\d{2}-\d{2}$/.test(st))return toast("Pick a start date");
     const changes=[...document.querySelectorAll("[data-rs]")].filter(x=>x.checked).map(x=>[x.dataset.rs,Number(x.dataset.n)]);
-    D.archive.push({label:c.label,start:c.start,end:key(we(M.N)),weeks:M.N,score:M.p,D:M.D,T:M.T,habits:M.hs.map(h=>({name:h.name,area:h.area,std:h.std,D:h.D,T:h.T,p:h.p,best:h.best})),areas:M.areas.map(a=>({name:a.name,p:a.p})),reviews:D.reviews,commits:D.commits,plans:D.plans,focus:D.focus,sessions:D.sessions.slice(-12)});
+    D.archive.push({label:c.label,start:c.start,end:key(we(M.N)),weeks:M.N,score:M.p,D:M.D,T:M.T,habits:M.hs.map(h=>({name:h.name,area:h.area,std:h.ostd,D:h.D,T:h.T,p:h.p,best:h.best})),areas:M.areas.map(a=>({name:a.name,p:a.p})),reviews:D.reviews,commits:D.commits,plans:D.plans,focus:D.focus,sessions:D.sessions.slice(-12)});
     D.reviews={};D.commits={};D.plans={};D.focus={};D.sessions=[];D.hist={};c.stuckSeen={};
     changes.forEach(([id,n])=>{const h=c.habits.find(x=>x.id===id);if(h)h.std=n});
     let sd=pd(st);while(sd.getDay()!==1)sd=add(sd,-1);c.start=key(sd);c.weeks=wk;c.label=lab;S.roll=false;S.day=S.week=S.revWeek=null;persist();toast(lab+" has started. "+M.N+" weeks of history saved.");return go("today")}
@@ -2210,7 +2220,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-nav],[data
   if(a==="hidedone"){UI.hideDone=b.dataset.v==="0"?false:b.tagName==="INPUT"?!!b.checked:!UI.hideDone;saveUI();render();const t=document.querySelector('input[data-act="hidedone"]');if(t&&b.tagName==="INPUT")t.focus({preventScroll:true});return}
   if(a==="opennote"){S.noteOpen=b.dataset.k;return render()}
   if(a==="tmode"){UI.todayMode=b.dataset.m;saveUI();return render()}
-  if(a==="tickall"){const k=b.dataset.k,ar=M0().areas.find(x=>x.name===b.dataset.a);if(!ar)return;const cb=ar.list.filter(x=>!isNum(x)),left=cb.filter(x=>!has(k,x.id));
+  if(a==="tickall"){const k=b.dataset.k,ar=M0().areas.find(x=>x.name===b.dataset.a);if(!ar)return;const cb=ar.list.filter(x=>!isNum(x)&&!x.arc),left=cb.filter(x=>!has(k,x.id));
     const arr=(D.ticks[k]||[]).slice();if(left.length){left.forEach(x=>arr.push(x.id));if(S.view==="today"){S.undo={k,ids:left.map(x=>x.id),label:left.length+" "+ar.name+" habit"+(left.length===1?"":"s")};armUndo()}}else cb.forEach(x=>{const i=arr.indexOf(x.id);if(i>=0)arr.splice(i,1)});
     if(arr.length)D.ticks[k]=arr;else delete D.ticks[k];persist();render();toast(left.length?"Ticked "+left.length+" "+ar.name+" habit"+(left.length===1?"":"s"):"Unticked "+ar.name);return}
   if(a==="openplan"){S.planOpen=Number(b.dataset.w);S.week=Number(b.dataset.w);S.weekMode="plan";return go("week")}
@@ -2293,6 +2303,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-nav],[data
   if(a==="useonline")return resolve("online");
   if(a==="keeplocal")return resolve("local");
   if(a==="askdel"){S.confirm="del"+b.dataset.i;return render()}
+  if(a==="archhabit"){const h=cfg().habits[Number(b.dataset.i)];if(!h)return;h.arc=key(today());S.edit=null;S.confirm=null;persist();toast("Archived "+h.name+". Restore it from Archived habits at the bottom of Goals.");return render()}
+  if(a==="unarch"){const h=cfg().habits[Number(b.dataset.i)];if(!h)return;delete h.arc;persist();toast("Restored "+h.name);return render()}
   if(a==="delhabit"){S.edit=null;const i=Number(b.dataset.i),h=cfg().habits[i];cfg().habits.splice(i,1);purge([h.id]);S.confirm=null;persist();toast("Removed "+h.name);return render()}
   if(a==="export")return exportData();
   if(a==="doimport"&&pendingImport){D.cfg=areasOf(pendingImport.cfg);takeData(pendingImport);pendingImport=null;S.confirm=null;S.day=null;S.week=null;S.revWeek=null;persist();toast("Backup restored");return render()}
